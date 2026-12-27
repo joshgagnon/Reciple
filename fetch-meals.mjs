@@ -43,7 +43,7 @@ const RULES = [
   [/coconut (milk|cream)/, 'coconut milk'], [/coconut (sugar)/, 'sugar'], [/coconut/, 'coconut'],
   [/condensed milk/, 'condensed milk'], [/evaporated milk/, 'evaporated milk'],
   [/chocolate|mars bar|cacao nib/, 'chocolate'], [/cocoa|cacao/, 'cocoa'],
-  [/ice cream/, 'ice cream'], [/cream of tartar/, 'cream of tartar'], [/creamed corn/, 'sweetcorn'],
+  [/ice cream/, 'ice cream'], [/meringue/, 'meringue'], [/ginger cordial/, null], [/cream of tartar/, 'cream of tartar'], [/creamed corn/, 'sweetcorn'],
   [/toffee popcorn/, 'popcorn'], [/caramel/, 'caramel'], [/dulce de leche/, 'dulce de leche'],
   [/biscuits?\b|cookies?\b|graham cracker|speculaas(?! spice)/, 'biscuit'],
   [/peanut butter/, 'peanut butter'], [/peanut/, 'peanut'], [/butternut|squash/, 'squash'],
@@ -89,7 +89,7 @@ const RULES = [
   [/garlic/, 'garlic'], [/ginger/, 'ginger'],
   [/sun.?dried tomato|tomato|passata/, 'tomato'],
   [/peppadew|romano pepper|roasted pepper|mixed pepper|pepper (paste|sauce)/, 'bell pepper'],
-  [/pepper flakes|chil+[ieysa]|jalape|cayenne|scotch bonnet|habanero|banana pepper|pul biber|birds?.eye/, 'chilli'],
+  [/pepper flakes|chil+(i|y|e|ies|is|es)\b|jalape|cayenne|scotch bonnet|habanero|banana pepper|pul biber|birds?.eye/, 'chilli'],
   [/paprika/, 'paprika'], [/sichuan|sz?echuan/, 'sichuan pepper'],
   [/(red|green|yellow|orange|bell|sweet) pepper|capsicum/, 'bell pepper'],
   [/sweet potato/, 'sweet potato'], [/potato|^(french )?fr(y|ies)$/, 'potato'], [/carrot/, 'carrot'],
@@ -102,7 +102,7 @@ const RULES = [
   [/soya bean|edamame/, 'soya bean'], [/(cannell?ini|white|navy|haricot|great northern|baked|canned|borlotti) .*bean/, 'white bean'],
   [/(chinese|napa) (cabbage|lea)/, 'chinese cabbage'], [/pak choi|bok cho/, 'pak choi'], [/sauerkraut/, 'sauerkraut'],
   [/cabbage/, 'cabbage'], [/chinese broccoli/, 'chinese broccoli'], [/broccoli/, 'broccoli'], [/brussels? sprout/, 'brussels sprout'],
-  [/(dill|pickle)d? (pickle|juice)|gherkin/, 'gherkin'], [/lettuce/, 'lettuce'], [/radish|daikon/, 'radish'], [/fennel seed/, 'fennel seed'],
+  [/(dill|pickle)d? (pickle|juice)|gherkin/, 'gherkin'], [/lettuce/, 'lettuce'], [/horse ?radish/, 'horseradish'], [/radish|daikon/, 'radish'], [/fennel seed/, 'fennel seed'],
   [/fennel(?! sausage)/, 'fennel'], [/beet/, 'beetroot'], [/corn on the cob|sweetcorn|white corn/, 'sweetcorn'],
   [/pumpkin/, 'pumpkin'], [/cassava|cassaba|casabe|yuc+a/, 'cassava'], [/(grape|vine) lea/, 'vine leaf'],
 
@@ -117,7 +117,7 @@ const RULES = [
   [/monterey jack|colby|mexican cheese|cheddar|liquid cheese/, 'cheddar'], [/emment|swiss cheese|gruy/, 'gruyere'],
   [/parmesan|parmigiano/, 'parmesan'], [/mozz?arella/, 'mozzarella'], [/feta/, 'feta'], [/stilton|blue cheese/, 'blue cheese'],
   [/goat'?s? cheese/, 'goats cheese'], [/cream cheese/, 'cream cheese'], [/gouda/, 'gouda'],
-  [/(cottage|farmer'?s|curd).*cheese|cheese curd/, 'cottage cheese'],
+  [/(cottage|farmer'?s).*cheese/, 'cottage cheese'], [/cheese curd/, 'cheese'],
   [/sour(ed)? cream|creme fraiche/, 'sour cream'], [/\bbutter\b|ghee/, 'butter'], [/\bcream\b/, 'cream'],
   [/yogh?urt/, 'yoghurt'], [/\bmil+k\b/, 'milk'], [/\beggs?\b/, 'egg'],
 
@@ -145,7 +145,9 @@ const HIDDEN = new Set(['baking powder', 'baking soda', 'yeast', 'stock', 'cornf
   'cinnamon', 'oregano', 'thyme', 'marjoram', 'savoury', 'fennel seed', 'caraway seed', 'saffron', 'star anise', 'sichuan pepper', 'cajun', 'italian seasoning', 'fajita seasoning',
   'worcestershire sauce', 'fish sauce', 'oyster sauce', 'rice wine', 'white wine', 'red wine', 'sherry', 'brandy', 'rum', 'orange liqueur', 'beer',
   'lard', 'shortening', 'suet', 'animal fat', 'gelatine', 'cream of tartar', 'buttermilk', 'mustard', 'golden syrup', 'treacle', 'tapioca', 'bouquet garni', 'gravy']);
-const visible = m => m.i.filter(x => !HIDDEN.has(x));
+// Sugar is fair to ask for in a pudding, but not in a stew.
+const SAVOURY = ['onion', 'garlic', 'tomato', 'chicken', 'soy sauce', 'potato'];
+const visible = m => m.i.filter(x => !HIDDEN.has(x) && !(x === 'sugar' && m.i.some(y => SAVOURY.includes(y))));
 
 const FLUFF = /\b(fresh(ly)?|dried|chopped|minced|ground|grated|sliced|diced|large|small|medium|free-range|organic|unsalted|salted|frozen|whole|extra|raw|cooked|boneless|skinless|finely|crushed)\b/g;
 
