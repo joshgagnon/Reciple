@@ -1,5 +1,7 @@
 # Photo review
 
+**[The 145 dishes the game uses](in-use.md)** are the ones worth checking. They're listed in [familiar.txt](../familiar.txt).
+
 Every answer is on these pages. Meals keep their place between runs: dropped ones stay, crossed out, and new ones go at the end.
 
 To drop a meal, copy the number under its name into "Meal ids to drop" when you run the Fetch meals Action, or add it to [exclude.txt](../exclude.txt). To bring one back, delete it from that file and run the Action again.
