@@ -198,11 +198,11 @@ export function schedule(meals, days) {
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const review = meals => `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Reciple photo review</title><style>body{font:14px system-ui;margin:16px}main{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+<meta name="robots" content="noindex"><title>Reciple photo review</title><style>body{font:14px system-ui;margin:16px}main{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
 label{display:block}img{width:100%;aspect-ratio:1;object-fit:cover}textarea{width:100%;height:90px}:has(>:checked){opacity:.35}</style>
-<h1>Tick the photos to drop</h1><p>Paste this into exclude.txt, then run fetch-meals.mjs again.</p><textarea readonly></textarea><main>
+<h1>Tick the photos to drop</h1><p>Copy these ids into the Fetch meals Action on GitHub, or into exclude.txt before running fetch-meals.mjs again. This page shows every answer.</p><textarea readonly></textarea><main>
 ${meals.map(m => `<label><img loading="lazy" src="${esc(m.img)}" alt=""><input type="checkbox" value="${esc(m.id)}"> <b>${esc(m.n)}</b><br>${esc(m.i.join(', '))}</label>`).join('\n')}
-</main><script>onchange=()=>document.querySelector('textarea').value=[...document.querySelectorAll(':checked')].map(e=>e.value).join('\\n')</script>`;
+</main><script>onchange=()=>document.querySelector('textarea').value=[...document.querySelectorAll(':checked')].map(e=>e.value).join(' ')</script>`;
 
 async function main() {
   await mkdir('.cache', { recursive: true });

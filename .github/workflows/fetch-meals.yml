@@ -1,0 +1,59 @@
+name: Fetch meals
+
+on:
+  workflow_dispatch:
+    inputs:
+      exclude:
+        description: Meal ids to drop, copied from review.html (optional)
+        required: false
+        type: string
+      rebuild:
+        description: Start the day order again (changes puzzles people have played)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency: fetch-meals
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add meals to drop
+        env:
+          EXCLUDE: ${{ inputs.exclude }}
+        run: |
+          touch exclude.txt
+          { cat exclude.txt; echo; printf '%s' "$EXCLUDE"; } | tr -cs '0-9' '\n' | sed '/^$/d' | sort -un > exclude.new
+          mv exclude.new exclude.txt
+
+      - name: Fetch meals and photos
+        env:
+          FLAGS: ${{ inputs.rebuild && '--rebuild' || '' }}
+        run: |
+          set -o pipefail
+          node fetch-meals.mjs $FLAGS 2>&1 | tee fetch.log
+          { echo '```'; tail -n 40 fetch.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          rm fetch.log
+
+      - name: Commit the results
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add puzzles.json images review.html exclude.txt
+          if git diff --cached --quiet; then echo 'Nothing changed.'; exit 0; fi
+          git commit -m 'Update meals from TheMealDB'
+          git pull --rebase
+          git push
+
+      # A push made by an Action doesn't start a Pages build, so ask for one.
+      - name: Rebuild the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo '::warning::Could not start a Pages build. Is GitHub Pages turned on?'
