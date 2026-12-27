@@ -34,3 +34,4 @@ Running it again keeps existing days in place and adds new meals as later days. 
 
 - `RULES` and `STAPLE` in `fetch-meals.mjs` decide how raw ingredient names are merged and which never count.
 - `ALSO` in `index.html` lists other names players can type, such as "capsicum" for bell pepper.
+- `familiar.txt` lists well-known dishes. They fill the first days; the rest follow, plainest ingredients first. Editing it only affects days added later, unless you rebuild.

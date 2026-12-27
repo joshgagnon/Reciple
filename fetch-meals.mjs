@@ -2,6 +2,7 @@
 // Builds Reciple's data from TheMealDB. Needs Node 18+, no packages.
 //
 //   node fetch-meals.mjs             fetch, clean, download photos, write puzzles.json
+//   (familiar.txt lists well-known dishes, which are used for the first days)
 //   node fetch-meals.mjs --rebuild   throw away the existing day order and start again
 //
 // Run it in the folder that holds index.html. It writes:
@@ -30,54 +31,124 @@ const PAUSE = 250; // ms between requests, to be polite
 const STAPLE = /^(salt|sea salt|kosher salt|pepper|black pepper|white pepper|salt and pepper|(cold |hot |warm |boiling )?water|ice|.*\boil|cooking spray)$/;
 
 // First match wins, so specific things come before general ones.
+// [pattern, name], or [pattern, null] for things that are never counted.
 const RULES = [
-  [/coconut (milk|cream)/, 'coconut milk'], [/condensed milk/, 'condensed milk'],
-  [/peanut butter/, 'peanut butter'], [/peanut/, 'peanut'],
-  [/curry paste/, 'curry paste'], [/curry powder/, 'curry powder'],
-  [/stock|broth|bouillon/, 'stock'], [/fish sauce/, 'fish sauce'], [/soy sauce/, 'soy sauce'],
-  [/oyster sauce/, 'oyster sauce'], [/worcestershire/, 'worcestershire sauce'],
-  [/ketchup/, 'ketchup'], [/vinegar/, 'vinegar'], [/mustard/, 'mustard'],
-  [/spring onion|scallion|green onion/, 'spring onion'], [/onion|shallot/, 'onion'],
-  [/garlic/, 'garlic'], [/ginger/, 'ginger'],
-  [/tomato|passata/, 'tomato'],
-  [/pepper flakes|chil+[ie]|jalape|cayenne|scotch bonnet/, 'chilli'],
-  [/paprika/, 'paprika'],
-  [/(red|green|yellow|orange|bell|sweet) pepper|capsicum/, 'bell pepper'],
-  [/coriander|cilantro/, 'coriander'], [/cumin/, 'cumin'], [/turmeric/, 'turmeric'],
-  [/basil/, 'basil'], [/parsley/, 'parsley'], [/thyme/, 'thyme'], [/oregano/, 'oregano'],
-  [/rosemary/, 'rosemary'], [/\bmint\b/, 'mint'], [/bay lea/, 'bay leaf'], [/cinnamon/, 'cinnamon'],
+  // too vague, or not something anyone would guess
+  [/colou?ring|^(mixed )?(seasoning|seed|fruit|vegetables?|grain)s?$|all.purpose seasoning|(fruit|seafood|bread) mix$|roasted vegetables?|stir.fry vegetables?|shredded meat|ice cubes?|meat tenderi/, null],
+  [/^(coarse|kosher|sea|celery|garlic|onion|table|himalayan|flaky|fine) salt/, null], [/peppercorns?$|kampot pepper/, null],
+
+  // names that contain another ingredient's name
+  [/breadfruit/, 'breadfruit'], [/enchilada sauce/, 'enchilada sauce'], [/tortilla|taco shell/, 'tortilla'],
+  [/bean paste|doubanjiang|gochujang|miso/, 'bean paste'], [/fermented .*bean/, 'black bean'],
+  [/coconut (milk|cream)/, 'coconut milk'], [/coconut (sugar)/, 'sugar'], [/coconut/, 'coconut'],
+  [/condensed milk/, 'condensed milk'], [/evaporated milk/, 'evaporated milk'],
+  [/chocolate|mars bar|cacao nib/, 'chocolate'], [/cocoa|cacao/, 'cocoa'],
+  [/ice cream/, 'ice cream'], [/cream of tartar/, 'cream of tartar'], [/creamed corn/, 'sweetcorn'],
+  [/toffee popcorn/, 'popcorn'], [/caramel/, 'caramel'], [/dulce de leche/, 'dulce de leche'],
+  [/biscuits?\b|cookies?\b|graham cracker|speculaas(?! spice)/, 'biscuit'],
+  [/peanut butter/, 'peanut butter'], [/peanut/, 'peanut'], [/butternut|squash/, 'squash'],
+  [/water ?chestnut/, 'water chestnut'], [/chestnut mushroom/, 'mushroom'],
+  [/butter bean|lima bean/, 'butter bean'], [/buttermilk/, 'buttermilk'],
+  [/curry paste|madras paste/, 'curry paste'], [/curry powder/, 'curry powder'], [/curry lea/, 'curry leaf'],
+  [/gravy/, 'gravy'], [/stock|broth|bouillon/, 'stock'],
+  [/fish sauce/, 'fish sauce'], [/soy sauce|tamari\b/, 'soy sauce'], [/oyster sauce/, 'oyster sauce'],
+  [/hoisin/, 'hoisin sauce'], [/plum sauce|duck sauce/, 'plum sauce'], [/barbe[cq]ue sauce|bbq sauce/, 'barbecue sauce'],
+  [/worcestershire/, 'worcestershire sauce'], [/ketchup/, 'ketchup'], [/teriyaki/, 'teriyaki sauce'],
+  [/hot ?sauce|sriracha|t[ao]bb?asco|chil+[iy] (sauce|jam)|salsa lizano/, 'hot sauce'], [/harissa/, 'harissa'],
+  [/shrimp paste|prahok/, 'shrimp paste'],
+  [/rice (wine )?vinegar|vinegar/, 'vinegar'], [/rice wine|sha[ox]+ing|cooking wine/, 'rice wine'],
+  [/white wine/, 'white wine'], [/wine jelly|redcurrant jelly/, 'jam'], [/red wine/, 'red wine'],
+  [/mustard/, 'mustard'], [/mayonn?aise|\bmayo\b/, 'mayonnaise'], [/a[iï]oli/, 'mayonnaise'],
+  [/tahini/, 'tahini'], [/hum+us/, 'hummus'], [/salsa|pico de gallo/, 'salsa'],
+  [/\bjam\b/, 'jam'], [/custard/, 'custard'], [/marzipan|almond paste/, 'marzipan'],
+
+  // starches and baking
+  [/corn ?(starch|flour)/, 'cornflour'], [/potato starch|^starch$/, 'potato starch'], [/tapioca/, 'tapioca'],
+  [/almond (flour|meal|extract|essence)/, 'almond'],
+  [/floury potato/, 'potato'], [/rice flour/, 'rice flour'], [/cornmeal|masarepa|polenta|masa harina/, 'cornmeal'],
+  [/semolina/, 'semolina'], [/flour(?!less)/, 'flour'],
+  [/baking powder/, 'baking powder'], [/bicarb|baking soda/, 'baking soda'], [/yeast/, 'yeast'],
+  [/gelatin/, 'gelatine'], [/suet/, 'suet'], [/lard\b/, 'lard'], [/shortening/, 'shortening'],
+  [/puff pastry/, 'puff pastry'], [/shortcrust/, 'shortcrust pastry'], [/filo|phyllo/, 'filo pastry'],
+  [/egg roll wrapper|won ?ton/, 'wonton wrapper'],
+  [/bread ?crumb/, 'breadcrumbs'], [/pita/, 'pita bread'], [/naan/, 'naan bread'],
+  [/sweetbread/, 'sweetbread'], [/gingerbread spice|mixed spice|pumpkin spice|speculaas spice/, 'mixed spice'],
+  [/five.?spice/, 'five spice'], [/\bbuns?\b/, 'bun'], [/bread|baguette|ciabatta|\btoast\b|english muffin|brioche/, 'bread'],
+  [/rice paper/, 'rice paper'], [/rice (krispies|cereal)/, 'puffed rice'],
   [/rice noodle|rice vermicelli|rice stick/, 'rice noodles'], [/noodle/, 'noodles'],
-  [/rice (wine|vinegar|flour)/, null], [/\brice\b/, 'rice'],
-  [/spaghetti|penne|linguine|fettuccine|tagliatelle|macaroni|lasagne|farfalle|rigatoni|fusilli|\bpasta\b/, 'pasta'],
-  [/parmesan|parmigiano/, 'parmesan'], [/mozzarella/, 'mozzarella'], [/cheddar/, 'cheddar'],
-  [/feta/, 'feta'], [/cream cheese/, 'cream cheese'],
-  [/sour(ed)? cream|creme fraiche|crème fraîche/, 'sour cream'],
-  [/butternut|\bbutter bean/, null], [/buttermilk/, 'buttermilk'], [/\bbutter\b|ghee/, 'butter'],
-  [/ice cream|cream of tartar/, null], [/\bcream\b/, 'cream'],
-  [/yogh?urt/, 'yoghurt'], [/\bmilk\b/, 'milk'],
-  [/egg ?plant|aubergine/, 'aubergine'], [/\beggs?\b/, 'egg'],
-  [/flour/, 'flour'], [/sugar/, 'sugar'], [/honey/, 'honey'], [/yeast/, 'yeast'],
-  [/chicken/, 'chicken'], [/beef|\bsteak\b/, 'beef'], [/lamb/, 'lamb'],
-  [/bacon|pancetta|lardon/, 'bacon'], [/chorizo/, 'chorizo'], [/pork/, 'pork'],
-  [/prawn|shrimp/, 'prawn'], [/salmon/, 'salmon'], [/\bcod\b|haddock|white fish/, 'white fish'],
-  [/sweet potato/, 'sweet potato'], [/potato/, 'potato'], [/carrot/, 'carrot'], [/celery/, 'celery'],
-  [/courgette|zucchini/, 'courgette'], [/mushroom/, 'mushroom'], [/spinach/, 'spinach'],
-  [/chick ?peas?|garbanzo/, 'chickpea'], [/lentil/, 'lentil'], [/\bpeas?\b/, 'pea'],
-  [/lemon ?grass/, 'lemongrass'], [/lemon/, 'lemon'], [/lime/, 'lime'], [/olive/, 'olive'],
-  [/baking powder/, 'baking powder'], [/(bicarbonate|baking) .*soda|baking soda/, 'baking soda'],
-  [/vanilla/, 'vanilla'], [/chocolate/, 'chocolate'], [/cocoa/, 'cocoa'], [/almond/, 'almond'],
-  [/bread ?crumb/, 'breadcrumbs'],
+  [/spaghetti|penne|linguine|fettuc+ine|tagliatelle|mac+aroni|lasagne|farfalle|rigatoni|fusilli|paccheri|vermicelli|\bpasta\b/, 'pasta'],
+  [/\brice\b/, 'rice'], [/\boat(s|meal)?\b/, 'oat'], [/bulgh?ur|cracked wheat/, 'bulgur wheat'],
+
+  // sweet
+  [/sugar snap/, 'sugar snap pea'], [/sugar|jaggery/, 'sugar'], [/maple syrup/, 'maple syrup'],
+  [/golden syrup/, 'golden syrup'], [/molasses|treacle/, 'treacle'], [/honey/, 'honey'], [/vanilla/, 'vanilla'],
+  [/marshmallow/, 'marshmallow'], [/raisin|sultana/, 'raisin'], [/\bdates?\b/, 'date'], [/mixed peel|candied peel/, 'candied peel'],
+
+  // alliums, vegetables, pulses
+  [/spring onion|scallion|green onion/, 'spring onion'], [/onion|shallot|challot/, 'onion'],
+  [/garlic/, 'garlic'], [/ginger/, 'ginger'],
+  [/sun.?dried tomato|tomato|passata/, 'tomato'],
+  [/peppadew|romano pepper|roasted pepper|mixed pepper|pepper (paste|sauce)/, 'bell pepper'],
+  [/pepper flakes|chil+[ieysa]|jalape|cayenne|scotch bonnet|habanero|banana pepper|pul biber|birds?.eye/, 'chilli'],
+  [/paprika/, 'paprika'], [/sichuan|sz?echuan/, 'sichuan pepper'],
+  [/(red|green|yellow|orange|bell|sweet) pepper|capsicum/, 'bell pepper'],
+  [/sweet potato/, 'sweet potato'], [/potato|^(french )?fr(y|ies)$/, 'potato'], [/carrot/, 'carrot'],
+  [/celeriac/, 'celeriac'], [/celery/, 'celery'], [/courgette|zucchini/, 'courgette'],
+  [/mushroom/, 'mushroom'], [/spinach/, 'spinach'], [/egg ?plant|aubergine/, 'aubergine'],
+  [/chick ?peas?|garbanzo/, 'chickpea'], [/lentil|\bdal\b/, 'lentil'], [/black.eyed (pea|bean)/, 'black-eyed bean'],
+  [/split pea/, 'split pea'], [/snow pea|mange ?tout/, 'mangetout'], [/petits? poi|\bpeas?\b/, 'pea'],
+  [/bean ?sprout/, 'bean sprout'], [/green bean|runner bean|french bean|long bean/, 'green bean'],
+  [/kidney bean/, 'kidney bean'], [/black bean/, 'black bean'], [/broad bean/, 'broad bean'], [/pinto|refried/, 'pinto bean'],
+  [/soya bean|edamame/, 'soya bean'], [/(cannell?ini|white|navy|haricot|great northern|baked|canned|borlotti) .*bean/, 'white bean'],
+  [/(chinese|napa) (cabbage|lea)/, 'chinese cabbage'], [/pak choi|bok cho/, 'pak choi'], [/sauerkraut/, 'sauerkraut'],
+  [/cabbage/, 'cabbage'], [/chinese broccoli/, 'chinese broccoli'], [/broccoli/, 'broccoli'], [/brussels? sprout/, 'brussels sprout'],
+  [/(dill|pickle)d? (pickle|juice)|gherkin/, 'gherkin'], [/lettuce/, 'lettuce'], [/radish|daikon/, 'radish'], [/fennel seed/, 'fennel seed'],
+  [/fennel(?! sausage)/, 'fennel'], [/beet/, 'beetroot'], [/corn on the cob|sweetcorn|white corn/, 'sweetcorn'],
+  [/pumpkin/, 'pumpkin'], [/cassava|cassaba|casabe|yuc+a/, 'cassava'], [/(grape|vine) lea/, 'vine leaf'],
+
+  // herbs and spices
+  [/coriander|cilantro/, 'coriander'], [/cumin/, 'cumin'], [/turmeric/, 'turmeric'], [/basil/, 'basil'],
+  [/parsley/, 'parsley'], [/thyme/, 'thyme'], [/oregano/, 'oregano'], [/rosemary/, 'rosemary'], [/\bmint\b/, 'mint'],
+  [/bay lea/, 'bay leaf'], [/cinnamon/, 'cinnamon'], [/card[ao]mom/, 'cardamom'], [/allspice/, 'allspice'], [/clove/, 'clove'],
+  [/nutmeg/, 'nutmeg'], [/tarragon/, 'tarragon'], [/dill/, 'dill'], [/savoury/, 'savoury'], [/galangal/, 'galangal'],
+  [/tamarind/, 'tamarind'], [/lemon ?grass/, 'lemongrass'], [/lime lea/, 'lime leaf'], [/saffron|azafran/, 'saffron'],
+
+  // cheese and dairy
+  [/monterey jack|colby|mexican cheese|cheddar|liquid cheese/, 'cheddar'], [/emment|swiss cheese|gruy/, 'gruyere'],
+  [/parmesan|parmigiano/, 'parmesan'], [/mozz?arella/, 'mozzarella'], [/feta/, 'feta'], [/stilton|blue cheese/, 'blue cheese'],
+  [/goat'?s? cheese/, 'goats cheese'], [/cream cheese/, 'cream cheese'], [/gouda/, 'gouda'],
+  [/(cottage|farmer'?s|curd).*cheese|cheese curd/, 'cottage cheese'],
+  [/sour(ed)? cream|creme fraiche/, 'sour cream'], [/\bbutter\b|ghee/, 'butter'], [/\bcream\b/, 'cream'],
+  [/yogh?urt/, 'yoghurt'], [/\bmil+k\b/, 'milk'], [/\beggs?\b/, 'egg'],
+
+  // meat and fish
+  [/liver/, 'liver'], [/kidney/, 'kidney'], [/(goose|duck|lamb) fat/, 'animal fat'],
+  [/bacon|pancetta|lardon/, 'bacon'], [/chorizo/, 'chorizo'],
+  [/sausage|kielbasa|kaban|morcilla|black pudding/, 'sausage'],
+  [/prosciutto|jam[oó]n|\bham\b/, 'ham'], [/turkey/, 'turkey'], [/chicken/, 'chicken'], [/duck/, 'duck'],
+  [/beef|\bsteak\b|chuck roast|hind shank/, 'beef'], [/lamb|doner/, 'lamb'], [/pork|pigs? trotter/, 'pork'],
+  [/prawn|shrimp/, 'prawn'], [/crab/, 'crab'], [/squid|calamari/, 'squid'], [/anchov/, 'anchovy'],
+  [/salmon/, 'salmon'], [/trout/, 'trout'], [/oyster/, 'oyster'],
+  [/\bcod(fish)?\b|haddock|white fish|fish fillet|\bhake\b|barramundi|sea bass|snapper|monkfish/, 'white fish'],
+
+  // fruit, nuts, drinks
+  [/lemon/, 'lemon'], [/limes?\b/, 'lime'], [/orange blossom/, 'orange blossom water'], [/grand marnier/, 'orange liqueur'], [/orange/, 'orange'],
+  [/pineapple/, 'pineapple'], [/apple/, 'apple'], [/pomegranate/, 'pomegranate'], [/peach/, 'peach'], [/cherr(y|ies)/, 'cherry'],
+  [/plantain|banana lea/, 'plantain'], [/banana/, 'banana'], [/passion ?fruit/, 'passion fruit'], [/blackcurrant|redcurrant|^currants?$/, 'currant'],
+  [/almond/, 'almond'], [/hazel ?(nut|enut)|hazlenut/, 'hazelnut'], [/cashew/, 'cashew'], [/pecan/, 'pecan'], [/walnut/, 'walnut'], [/pistachio/, 'pistachio'],
+  [/olive/, 'olive'], [/sherry/, 'sherry'], [/\bbeer|stout|\bale\b/, 'beer'], [/\brum\b/, 'rum'],
+  [/sesame seed/, 'sesame seed'], [/tofu/, 'tofu'],
 ];
 const FLUFF = /\b(fresh(ly)?|dried|chopped|minced|ground|grated|sliced|diced|large|small|medium|free-range|organic|unsalted|salted|frozen|whole|extra|raw|cooked|boneless|skinless|finely|crushed)\b/g;
 
 export function clean(raw) {
-  const s = raw.toLowerCase().trim().replace(/\s+/g, ' ');
+  const s = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
   if (!s || STAPLE.test(s)) return null;
-  for (const [re, to] of RULES) if (re.test(s)) { if (to) return to; break; }
+  for (const [re, to] of RULES) if (re.test(s)) return to;
   let t = s.replace(FLUFF, '').replace(/\s+/g, ' ').trim() || s;
   if (STAPLE.test(t)) return null;
-  // simple plurals: "berries" > "berry", "capers" > "caper"
-  t = t.replace(/ies$/, 'y').replace(/(?<=(ch|sh|x|to))es$/, '').replace(/(?<![su'])s$/, '');
+  // simple plurals: "berries" > "berry", "leaves" > "leaf", "capers" > "caper"
+  t = t.replace(/leaves$/, 'leaf').replace(/ies$/, 'y').replace(/(?<=(ch|sh|x|to))es$/, '').replace(/(?<![suai'])s$/, '');
   return t;
 }
 
@@ -145,24 +216,35 @@ function tidy(m) {
 
 // ---------- schedule ----------
 
-export function schedule(meals, days) {
+// familiar: ids of well-known dishes. They fill the first days; the rest follow, plainest ingredients first.
+export function schedule(meals, days, familiar = new Set()) {
   const by = new Map(meals.map(m => [m.id, m]));
   const ids = [...by.keys()].sort();
   const plateOk = id => by.get(id).i.length >= 4 && by.get(id).i.length <= 9;
   const dishOk = id => by.get(id).i.length >= 5;
 
-  // Pairs that share 2 to 5 things but aren't nearly the same dish.
   const freq = {};
   for (const m of meals) for (const x of m.i) freq[x] = (freq[x] || 0) + 1;
-  const pairs = [];
+  // 0 for a familiar dish, then 1 to 3 by how many of its ingredients are rare.
+  const tier = id => { if (familiar.has(id)) return 0; const i = by.get(id).i, r = i.filter(x => freq[x] < 8).length / i.length; return r === 0 ? 1 : r < 0.25 ? 2 : 3; };
+  const easyFirst = (ids, salt) => shuffle(ids, salt).sort((a, b) => tier(a) - tier(b));
+
+  // Pairs that share 2 to 5 fairly common things but aren't nearly the same dish.
+  const pairs = [], words = id => new Set(by.get(id).n.toLowerCase().match(/[a-z]{4,}/g));
   for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
     const A = by.get(ids[a]).i, B = by.get(ids[b]).i;
     const both = A.filter(x => B.includes(x));
     if (both.length < 2 || both.length > 5 || both.length / Math.min(A.length, B.length) > 0.75) continue;
-    // Prefer pairs whose link is something rarer than onion and garlic.
-    pairs.push({ p: [ids[a], ids[b]], w: Math.max(...both.map(x => Math.log(meals.length / freq[x]))) });
+    if (both.some(x => freq[x] < 8)) continue; // nothing obscure to find
+    const wa = words(ids[a]);
+    if ([...words(ids[b])].some(w => wa.has(w))) continue; // "Chicken pie" with "Chicken soup" is dull
+    // Best when the link is more than onion and garlic, without needing the rarest things.
+    const fun = both.filter(x => freq[x] < meals.length * 0.15).length;
+    pairs.push({ p: [ids[a], ids[b]], t: Math.max(tier(ids[a]), tier(ids[b])), w: Math.min(fun, 2) });
   }
-  pairs.sort((x, y) => y.w - x.w || (hash(x.p.join()) < hash(y.p.join()) ? -1 : 1));
+  const mix = x => hash(x.p.join());
+  for (const x of pairs) x.h = mix(x);
+  pairs.sort((x, y) => x.t - y.t || y.w - x.w || (x.h < y.h ? -1 : 1));
 
   const usedPlate = new Set(), usedDish = new Set(), usedPair = {};
   const usedPairs = new Set();
@@ -173,11 +255,12 @@ export function schedule(meals, days) {
   const out = days.map(d => valid(d) ? d : null);
   out.filter(Boolean).forEach(note);
 
-  const plates = shuffle(ids.filter(plateOk), 'plate'), dishes = shuffle(ids.filter(dishOk), 'dish');
+  const plates = easyFirst(ids.filter(plateOk), 'plate'), dishes = easyFirst(ids.filter(dishOk), 'dish');
   const next = () => {
-    const plate = plates.find(id => !usedPlate.has(id));
+    // Keep a dish from turning up again within ten days, where possible.
+    const near = new Set(out.slice(-10).filter(Boolean).flatMap(d => [d.plate, d.dish, ...d.pair]));
+    const plate = plates.find(id => !usedPlate.has(id) && !near.has(id)) || plates.find(id => !usedPlate.has(id));
     if (!plate) return null;
-    const near = new Set(out.slice(-6).filter(Boolean).flatMap(d => [d.plate, d.dish, ...d.pair]));
     near.add(plate);
     const dish = dishes.find(id => !usedDish.has(id) && !near.has(id)) || dishes.find(id => !usedDish.has(id) && id !== plate);
     if (!dish) return null;
@@ -263,13 +346,15 @@ async function main() {
   const all = meals.filter(m => m.img); // dropped ones included, for the review pages
   meals = all.filter(m => !skip.has(m.id));
 
+  const familiar = new Set((await readFile('familiar.txt', 'utf8').catch(() => '')).match(/^\d+/gm) || []);
+
   // Commonest ingredient first, so "Name the dish" starts vague and gets specific.
   const freq = {};
   for (const m of meals) for (const x of m.i) freq[x] = (freq[x] || 0) + 1;
   for (const m of meals) m.i.sort((a, b) => freq[b] - freq[a] || (a < b ? -1 : 1));
 
   const old = REBUILD ? null : JSON.parse(await readFile('puzzles.json', 'utf8').catch(() => 'null'));
-  const days = schedule(meals, old?.days || []);
+  const days = schedule(meals, old?.days || [], familiar);
   if (!days.length) throw new Error('Not enough usable meals to make a single day.');
 
   const out = { source: 'TheMealDB', days, meals: Object.fromEntries(meals.map(m =>
