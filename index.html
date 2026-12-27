@@ -151,7 +151,7 @@ const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>`
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 const MODES={
- plate:{tab:'On the plate',title:'What’s in it?',how:'Name the ingredients in this dish. Five misses and it’s over.',max:5,ph:'Type an ingredient'},
+ plate:{tab:'On the plate',title:'What’s in it?',how:'Name the main ingredients in this dish. Five misses and it’s over.',max:5,ph:'Type an ingredient'},
  pair:{tab:'In common',title:'What do they share?',how:'Find the ingredients that are in both dishes. Four misses allowed.',max:4,ph:'Type an ingredient'},
  dish:{tab:'Name the dish',title:'What are we making?',how:'Five guesses. Each wrong one adds to the list.',max:5,ph:'Type a dish'}};
 const EPOCH=Date.UTC(2026,11,28),KEY='reciple.v1';
@@ -177,11 +177,12 @@ function read(m=mode){
   return{...r,meals:[meal],won,over,used:g.length,shown:over?n:step(g.length),prev:g.length?step(g.length-1):n,miss:g.filter(x=>x!==meal.n&&x!=='>'),score:won?6-g.length:0,of:5};
  }
  const meals=m==='plate'?[D.meals[r.day.plate]]:r.day.pair.map(id=>D.meals[id]);
- const want=meals.length>1?meals[0].i.filter(x=>meals[1].i.includes(x)):meals[0].i;
- const got=new Set,hints=new Set,miss=[];let used=0;
- for(const x of g)if(x==='?'){const h=want.find(w=>!got.has(w)&&!hints.has(w));if(h)hints.add(h);used++}else if(want.includes(x))got.add(x);else{miss.push(x);used++}
+ const both=k=>{const a=meals.map(x=>x[k]||x.i);return a[1]?a[0].filter(x=>a[1].includes(x)):a[0]};
+ const want=both('p'),also=both('i');// p leaves out what a photo can't show; naming those is right but not asked for
+ const got=new Set,hints=new Set,miss=[],extra=[];let used=0;
+ for(const x of g)if(x==='?'){const h=want.find(w=>!got.has(w)&&!hints.has(w));if(h)hints.add(h);used++}else if(want.includes(x))got.add(x);else if(also.includes(x))extra.push(x);else{miss.push(x);used++}
  const won=got.size===want.length;
- return{...r,meals,want,got,hints,miss,used,won,over:won||used>=max,score:got.size,of:want.length};
+ return{...r,meals,want,got,hints,miss,extra,also,used,won,over:won||used>=max,score:got.size,of:want.length};
 }
 function streak(){let n=dayNo(today),c=0;const ok=d=>['plate','pair','dish'].every(m=>T.saved[d+'|'+m]?.done);
  const s=k=>new Date(EPOCH+k*864e5).toISOString().slice(0,10);if(!ok(s(n)))n--;while(ok(s(n))){c++;n--}return c}
@@ -208,6 +209,7 @@ function draw(){
  $('hint').title='Costs one';$('hint').disabled=m.max-s.used<2||(s.want&&s.hints.size+s.got.size>=s.want.length);
  $('slots').innerHTML=s.want?s.want.map(x=>s.got.has(x)?`<li class="got">${esc(cap(x))}</li>`:s.over?`<li class="late">${esc(cap(x))}</li>`:`<li>${s.hints.has(x)?esc(x[0].toUpperCase())+' …':'?'}</li>`).join(''):'';
  $('miss').innerHTML=s.miss.map(x=>{const only=mode==='pair'&&s.meals.find(y=>y.i.includes(x));return`<li><s>${esc(cap(x))}</s>${only?` only in ${esc(only.n)}`:''}</li>`}).join('');
+ if(s.want){const x=s.over?s.also.filter(y=>!s.want.includes(y)):s.extra;if(x.length)$('miss').innerHTML+=`<li>${s.over?'Hard to see: ':'Bonus: '}${esc(x.join(', '))}</li>`}
  $('end').hidden=!s.over;
  if(s.over){
   const next=Object.keys(MODES).find(x=>!read(x).over),head=s.won?(s.used===(mode==='dish'?1:0)?'Spot on!':'Got it!'):mode==='dish'?`It was ${s.meals[0].n}`:`${s.score} of ${s.of} found`;
@@ -220,7 +222,7 @@ function play(x){
  const s=read();if(s.over)return;
  s.rec.g.push(x);if(!s.practice)T.saved[s.k]=s.rec;
  const e=read();if(e.over)s.rec.done=1;
- note=x==='?'||x==='>'?'':e.over?'':mode==='dish'?`Not ${x}.`:e.got.has(x)?`${cap(x)} is in.`:`No ${x}${mode==='pair'&&e.meals.some(y=>y.i.includes(x))?' in both':''}.`;
+ note=x==='?'||x==='>'?'':e.over?'':mode==='dish'?`Not ${x}.`:e.got.has(x)?`${cap(x)} is in.`:e.extra.includes(x)?`${cap(x)} is in there, but you don’t need it.`:`No ${x}${mode==='pair'&&e.meals.some(y=>y.i.includes(x))?' in both':''}.`;
  save();shut();$('guess').value='';draw();
 }
 function go(m){mode=m;note='';shut();$('guess').value='';draw()}

@@ -2,7 +2,7 @@
 // Builds Reciple's data from TheMealDB. Needs Node 18+, no packages.
 //
 //   node fetch-meals.mjs             fetch, clean, download photos, write puzzles.json
-//   (familiar.txt lists well-known dishes, which are used for the first days)
+//   (familiar.txt lists the dishes the game uses)
 //   node fetch-meals.mjs --rebuild   throw away the existing day order and start again
 //
 // Run it in the folder that holds index.html. It writes:
@@ -139,6 +139,14 @@ const RULES = [
   [/olive/, 'olive'], [/sherry/, 'sherry'], [/\bbeer|stout|\bale\b/, 'beer'], [/\brum\b/, 'rum'],
   [/sesame seed/, 'sesame seed'], [/tofu/, 'tofu'],
 ];
+// Things you can't see in a photo. "On the plate" and "In common" accept them, but never ask for them.
+const HIDDEN = new Set(['baking powder', 'baking soda', 'yeast', 'stock', 'cornflour', 'potato starch', 'vanilla', 'vinegar', 'bay leaf',
+  'cumin', 'turmeric', 'paprika', 'nutmeg', 'allspice', 'clove', 'cardamom', 'mixed spice', 'garam masala', 'curry powder', 'curry paste', 'five spice',
+  'cinnamon', 'oregano', 'thyme', 'marjoram', 'savoury', 'fennel seed', 'caraway seed', 'saffron', 'star anise', 'sichuan pepper', 'cajun', 'italian seasoning', 'fajita seasoning',
+  'worcestershire sauce', 'fish sauce', 'oyster sauce', 'rice wine', 'white wine', 'red wine', 'sherry', 'brandy', 'rum', 'orange liqueur', 'beer',
+  'lard', 'shortening', 'suet', 'animal fat', 'gelatine', 'cream of tartar', 'buttermilk', 'mustard', 'golden syrup', 'treacle', 'tapioca', 'bouquet garni', 'gravy']);
+const visible = m => m.i.filter(x => !HIDDEN.has(x));
+
 const FLUFF = /\b(fresh(ly)?|dried|chopped|minced|ground|grated|sliced|diced|large|small|medium|free-range|organic|unsalted|salted|frozen|whole|extra|raw|cooked|boneless|skinless|finely|crushed)\b/g;
 
 export function clean(raw) {
@@ -216,46 +224,41 @@ function tidy(m) {
 
 // ---------- schedule ----------
 
-// familiar: ids of well-known dishes. They fill the first days; the rest follow, plainest ingredients first.
-export function schedule(meals, days, familiar = new Set()) {
+export function schedule(meals, days) {
   const by = new Map(meals.map(m => [m.id, m]));
   const ids = [...by.keys()].sort();
-  const plateOk = id => by.get(id).i.length >= 4 && by.get(id).i.length <= 9;
-  const dishOk = id => by.get(id).i.length >= 5;
-
+  const see = new Map(meals.map(m => [m.id, visible(m)]));
+  const count = id => see.get(id).length;
   const freq = {};
   for (const m of meals) for (const x of m.i) freq[x] = (freq[x] || 0) + 1;
-  // 0 for a familiar dish, then 1 to 3 by how many of its ingredients are rare.
-  const tier = id => { if (familiar.has(id)) return 0; const i = by.get(id).i, r = i.filter(x => freq[x] < 8).length / i.length; return r === 0 ? 1 : r < 0.25 ? 2 : 3; };
-  const easyFirst = (ids, salt) => shuffle(ids, salt).sort((a, b) => tier(a) - tier(b));
 
-  // Pairs that share 2 to 5 fairly common things but aren't nearly the same dish.
+  // Pairs that share 2 to 4 visible, fairly common things but aren't nearly the same dish.
   const pairs = [], words = id => new Set(by.get(id).n.toLowerCase().match(/[a-z]{4,}/g));
   for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
-    const A = by.get(ids[a]).i, B = by.get(ids[b]).i;
+    const A = see.get(ids[a]), B = see.get(ids[b]);
     const both = A.filter(x => B.includes(x));
-    if (both.length < 2 || both.length > 5 || both.length / Math.min(A.length, B.length) > 0.75) continue;
-    if (both.some(x => freq[x] < 8)) continue; // nothing obscure to find
+    if (both.length < 2 || both.length > 4 || both.length / Math.min(A.length, B.length) > 0.75) continue;
+    if (both.some(x => freq[x] < 4)) continue; // nothing obscure to find
     const wa = words(ids[a]);
     if ([...words(ids[b])].some(w => wa.has(w))) continue; // "Chicken pie" with "Chicken soup" is dull
     // Best when the link is more than onion and garlic, without needing the rarest things.
-    const fun = both.filter(x => freq[x] < meals.length * 0.15).length;
-    pairs.push({ p: [ids[a], ids[b]], t: Math.max(tier(ids[a]), tier(ids[b])), w: Math.min(fun, 2) });
+    const fun = both.filter(x => freq[x] < meals.length * 0.25).length;
+    pairs.push({ p: [ids[a], ids[b]], w: Math.min(fun, 2), h: hash(ids[a] + ',' + ids[b]) });
   }
-  const mix = x => hash(x.p.join());
-  for (const x of pairs) x.h = mix(x);
-  pairs.sort((x, y) => x.t - y.t || y.w - x.w || (x.h < y.h ? -1 : 1));
+  pairs.sort((x, y) => y.w - x.w || (x.h < y.h ? -1 : 1));
 
   const usedPlate = new Set(), usedDish = new Set(), usedPair = {};
   const usedPairs = new Set();
   const valid = d => d && [d.plate, d.dish, ...d.pair].every(id => by.has(id)) &&
-    by.get(d.pair[0]).i.some(x => by.get(d.pair[1]).i.includes(x));
+    count(d.plate) > 0 && see.get(d.pair[0]).some(x => see.get(d.pair[1]).includes(x));
   const note = d => { usedPlate.add(d.plate); usedDish.add(d.dish); usedPairs.add(d.pair.join());
     for (const p of d.pair) usedPair[p] = (usedPair[p] || 0) + 1; };
   const out = days.map(d => valid(d) ? d : null);
   out.filter(Boolean).forEach(note);
 
-  const plates = easyFirst(ids.filter(plateOk), 'plate'), dishes = easyFirst(ids.filter(dishOk), 'dish');
+  // "On the plate": dishes with 3 to 6 things to find come first, then up to 8.
+  const plates = shuffle(ids.filter(id => count(id) >= 3 && count(id) <= 8), 'plate').sort((a, b) => (count(a) > 6) - (count(b) > 6));
+  const dishes = shuffle(ids.filter(id => by.get(id).i.length >= 4), 'dish');
   const next = () => {
     // Keep a dish from turning up again within ten days, where possible.
     const near = new Set(out.slice(-10).filter(Boolean).flatMap(d => [d.plate, d.dish, ...d.pair]));
@@ -285,20 +288,21 @@ export function schedule(meals, days, familiar = new Set()) {
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const HEAD = 'Every answer is on these pages. Meals keep their place between runs: dropped ones stay, crossed out, and new ones go at the end.';
 
-const reviewHtml = (meals, skip) => `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex">
+const reviewHtml = (meals, skip, used) => `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex">
 <title>Reciple photo review</title><style>body{font:14px system-ui;margin:16px}main{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 label{display:block}img{width:100%;aspect-ratio:1;object-fit:cover}input{width:22px;height:22px;vertical-align:middle}textarea{width:100%;height:70px}
-aside{position:sticky;top:0;background:#fff;padding:8px 0}:has(>:checked){opacity:.35}.gone b{text-decoration:line-through}</style>
+aside{position:sticky;top:0;background:#fff;padding:8px 0}:has(>:checked){opacity:.35}.gone b{text-decoration:line-through}body:has(#only:checked) .spare{display:none}p label{opacity:1!important}</style>
 <h1>Tick the photos to drop</h1><p>Copy the ids into the Fetch meals Action on GitHub, or into exclude.txt before running fetch-meals.mjs again. Ticks are remembered in this browser. ${HEAD}</p>
+<p><label><input type="checkbox" id="only" checked> Only show the ${used.size} dishes the game uses</label></p>
 <aside><textarea readonly aria-label="Ids to drop"></textarea></aside><main>
-${meals.map((m, k) => `<label${skip.has(m.id) ? ' class="gone"' : ''}><img loading="lazy" src="${esc(m.img)}" alt=""><input type="checkbox" value="${esc(m.id)}"${skip.has(m.id) ? ' checked disabled' : ''}> ${k + 1}. <b>${esc(m.n)}</b><br>${esc(m.i.join(', '))}</label>`).join('\n')}
-</main><script>{const K='reciple.review',all=[...document.querySelectorAll('input:not(:disabled)')];let kept=[];try{kept=JSON.parse(localStorage.getItem(K))||[]}catch{}
+${meals.map((m, k) => `<label class="${skip.has(m.id) ? 'gone' : ''}${used.has(m.id) ? '' : ' spare'}"><img loading="lazy" src="${esc(m.img)}" alt=""><input type="checkbox" value="${esc(m.id)}"${skip.has(m.id) ? ' checked disabled' : ''}> ${k + 1}. <b>${esc(m.n)}</b><br>${esc(m.i.join(', '))}</label>`).join('\n')}
+</main><script>{const K='reciple.review',all=[...document.querySelectorAll('main input:not(:disabled)')];let kept=[];try{kept=JSON.parse(localStorage.getItem(K))||[]}catch{}
 for(const e of all)e.checked=kept.includes(e.value);
 const show=()=>{const v=all.filter(e=>e.checked).map(e=>e.value);document.querySelector('textarea').value=v.join(' ');try{localStorage.setItem(K,JSON.stringify(v))}catch{}};onchange=show;show()}</script>`;
 
 // Pages GitHub can show: review/README.md links to review/1.md, 2.md ...
 const PER = 100;
-export async function writeReview(meals, skip) {
+export async function writeReview(meals, skip, used) {
   await mkdir('review', { recursive: true });
   const by = new Map(meals.map(m => [m.id, m]));
   const order = JSON.parse(await readFile('review/order.json', 'utf8').catch(() => '[]'));
@@ -311,7 +315,7 @@ export async function writeReview(meals, skip) {
     const m = by.get(id);
     if (!m) return `<tr><td></td><td>${k + 1}. No longer available<br><code>${esc(id)}</code></td></tr>`;
     const name = `${k + 1}. <b>${esc(m.n)}</b>`;
-    return `<tr><td><img src="../${esc(m.img)}" width="160" alt=""></td><td>${skip.has(id) ? `<del>${name}</del> dropped` : name}<br><code>${esc(id)}</code><br>${esc(m.i.join(', '))}</td></tr>`;
+    return `<tr><td><img src="../${esc(m.img)}" width="160" alt=""></td><td>${skip.has(id) ? `<del>${name}</del> dropped` : name}${used.has(id) ? ' (in use)' : ''}<br><code>${esc(id)}</code><br>${esc(m.i.join(', '))}</td></tr>`;
   };
   const pages = Math.ceil(order.length / PER);
   const range = p => `${p * PER + 1} to ${Math.min(order.length, (p + 1) * PER)}`;
@@ -319,8 +323,9 @@ export async function writeReview(meals, skip) {
     const nav = [p ? `[Previous](${p}.md)` : '', '[All pages](README.md)', p < pages - 1 ? `[Next](${p + 2}.md)` : ''].filter(Boolean).join(' · ');
     await writeFile(`review/${p + 1}.md`, `# Meals ${range(p)}\n\n${nav}\n\n<table>\n${order.slice(p * PER, (p + 1) * PER).map((id, k) => row(id, p * PER + k)).join('\n')}\n</table>\n\n${nav}\n`);
   }
-  await writeFile('review/README.md', `# Photo review\n\n${HEAD}\n\nTo drop a meal, copy the number under its name into "Meal ids to drop" when you run the Fetch meals Action, or add it to [exclude.txt](../exclude.txt). To bring one back, delete it from that file and run the Action again.\n\n${Array.from({ length: pages }, (_, p) => `- [Meals ${range(p)}](${p + 1}.md)`).join('\n')}\n`);
-  await writeFile('review.html', reviewHtml(order.filter(id => by.has(id)).map(id => by.get(id)), skip));
+  await writeFile('review/in-use.md', `# Dishes in use\n\n[All pages](README.md)\n\n<table>\n${order.map((id, k) => used.has(id) ? row(id, k) : '').filter(Boolean).join('\n')}\n</table>\n`);
+  await writeFile('review/README.md', `# Photo review\n\n**[The ${used.size} dishes the game uses](in-use.md)** are the ones worth checking. They're listed in [familiar.txt](../familiar.txt).\n\n${HEAD}\n\nTo drop a meal, copy the number under its name into "Meal ids to drop" when you run the Fetch meals Action, or add it to [exclude.txt](../exclude.txt). To bring one back, delete it from that file and run the Action again.\n\n${Array.from({ length: pages }, (_, p) => `- [Meals ${range(p)}](${p + 1}.md)`).join('\n')}\n`);
+  await writeFile('review.html', reviewHtml(order.filter(id => by.has(id)).map(id => by.get(id)), skip, used));
 }
 
 async function main() {
@@ -344,9 +349,10 @@ async function main() {
     m.img = file;
   }
   const all = meals.filter(m => m.img); // dropped ones included, for the review pages
-  meals = all.filter(m => !skip.has(m.id));
-
+  // familiar.txt picks the dishes the game uses. Without any ids in it, everything is used.
   const familiar = new Set((await readFile('familiar.txt', 'utf8').catch(() => '')).match(/^\d+/gm) || []);
+  meals = all.filter(m => !skip.has(m.id) && (!familiar.size || familiar.has(m.id)));
+  const used = new Set(meals.map(m => m.id));
 
   // Commonest ingredient first, so "Name the dish" starts vague and gets specific.
   const freq = {};
@@ -354,13 +360,13 @@ async function main() {
   for (const m of meals) m.i.sort((a, b) => freq[b] - freq[a] || (a < b ? -1 : 1));
 
   const old = REBUILD ? null : JSON.parse(await readFile('puzzles.json', 'utf8').catch(() => 'null'));
-  const days = schedule(meals, old?.days || [], familiar);
+  const days = schedule(meals, old?.days || []);
   if (!days.length) throw new Error('Not enough usable meals to make a single day.');
 
   const out = { source: 'TheMealDB', days, meals: Object.fromEntries(meals.map(m =>
-    [m.id, { n: m.n, a: m.a, c: m.c, img: m.img, i: m.i, full: m.full, url: `https://www.themealdb.com/meal/${m.id}` }])) };
+    [m.id, { n: m.n, a: m.a, c: m.c, img: m.img, i: m.i, p: visible(m), full: m.full, url: `https://www.themealdb.com/meal/${m.id}` }])) };
   await writeFile('puzzles.json', JSON.stringify(out));
-  await writeReview(all, skip);
+  await writeReview(all, skip, used);
 
   console.log(`\nDone: ${meals.length} meals, ${days.length} days of puzzles${failed ? `, ${failed} photos failed (run again to retry)` : ''}.`);
   console.log('Open review.html, or the review folder on GitHub, to weed out bad photos.');

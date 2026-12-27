@@ -1,20 +1,26 @@
-# Well-known dishes, used for the first days. Only the number at the start of a line matters.
+# The dishes the game uses: mostly Western standards, plus some takeaway favourites.
+# Delete a line to stop using a dish. Add one by putting its id (see the review pages) at the start of a line.
+# Then run the Action. Only the number at the start of a line matters. With no numbers here, every dish is used.
 52765 Chicken Enchilada Casserole
+52767 Bakewell tart
 52770 Spaghetti Bolognese
 52771 Spicy Arrabiata Penne
 52772 Teriyaki Chicken Casserole
 52773 Honey Teriyaki Salmon
+52775 Vegan Lasagna
+52776 Chocolate Gateau
 52777 Mediterranean Pasta Salad
+52780 Potato Gratin with Chicken
 52781 Irish stew
-52785 Dal fry
 52786 Rocky Road Fudge
+52787 Hot Chocolate Fudge
 52791 Eton Mess
 52792 Bread and Butter Pudding
+52794 Vegan Chocolate Cake
 52796 Chicken Alfredo Primavera
 52802 Fish pie
 52803 Beef Wellington
 52804 Poutine
-52805 Lamb Biryani
 52806 Tandoori chicken
 52808 Lamb Rogan josh
 52812 Beef Brisket Pot Roast
@@ -23,27 +29,27 @@
 52818 Chicken Fajita Mac and Cheese
 52819 Cajun spiced fish tacos
 52820 Katsu Chicken curry
-52821 Laksa King Prawn Noodles
 52822 Toad In The Hole
 52823 Salmon Prawn Risotto
+52824 Beef Sunday Roast
 52826 Braised Beef Chilli
-52827 Massaman Beef curry
 52829 Grilled Mac and Cheese Sandwich
-52831 Chicken Karaage
+52830 Crock Pot Chicken Baked Tacos
 52832 Coq au vin
 52833 Salted Caramel Cheescake
 52834 Beef stroganoff
 52835 Fettucine alfredo
+52839 Chilli prawn linguine
 52840 Clam chowder
 52841 Creamy Tomato Soup
 52842 Broccoli & Stilton soup
-52843 Lamb Tagine
 52844 Lasagne
 52845 Turkey Meatloaf
 52846 Chicken & mushroom Hotpot
+52848 Bean & Sausage Hotpot
 52849 Spinach & Ricotta Cannelloni
-52850 Chicken Couscous
 52852 Tuna Nicoise
+52853 Chocolate Avocado Mousse
 52854 Pancakes
 52855 Banana Pancakes
 52856 Choc Chip Pecan Pie
@@ -51,70 +57,67 @@
 52858 New York cheesecake
 52859 Key Lime Pie
 52860 Chocolate Raspberry Brownies
-52865 Matar Paneer
-52867 Vegetarian Chilli
-52868 Kidney Bean Curry
+52861 Peanut Butter Cheesecake
+52863 Vegetarian Casserole
+52870 Chickpea Fajitas
 52872 Spanish Tortilla
 52874 Beef and Mustard Pie
 52875 Chicken Ham and Leek Pie
+52876 Minced Beef Pie
 52877 Lamb and Potato pie
 52881 Steak and Kidney Pie
 52883 Sticky Toffee Pudding
 52884 Lancashire hotpot
+52885 Bubble & Squeak
 52887 Kedgeree
+52889 Summer Pudding
+52890 Jam Roly-Poly
 52892 Treacle Tart
 52893 Apple & Blackberry Crumble
+52894 Battenberg Cake
 52895 English Breakfast
 52897 Carrot Cake
+52898 Chelsea Buns
+52900 Madeira Cake
 52903 French Onion Soup
 52904 Beef Bourguignon
 52905 Chocolate Souffle
 52908 Ratatouille
 52909 Tarte Tatin
 52915 French Omelette
-52937 Jerk chicken with rice & peas
-52938 Jamaican Beef Patties
+52917 White chocolate creme brulee
+52925 Split Pea Soup
+52935 Steak Diane
 52945 Kung Pao Chicken
-52947 Ma Po Tofu
-52948 Wontons
-52949 Sweet and Sour Pork
-52951 General Tsos Chicken
-52952 Beef Lo Mein
-52954 Hot and Sour Soup
-52955 Egg Drop Soup
 52958 Peanut Butter Cookies
 52960 Salmon Avocado Salad
 52962 Salmon Eggs Eggs Benedict
-52963 Shakshuka
+52965 Breakfast Potatoes
 52982 Spaghetti alla Carbonara
 52988 Classic Christmas pudding
 52990 Christmas cake
 52991 Mince Pies
+52995 BBQ Pork Sloppy Joes
 52998 Corned Beef and Cabbage
 53000 Vegetable Shepherds Pie
+53005 Strawberry Rhubarb Pie
 53006 Moussaka
 53009 Lamb and Lemon Souvlaki
+53010 Lamb Tzatziki Burgers
 53011 Chicken Quinoa Greek Salad
 53013 Big Mac
 53014 Pizza Express Margherita
-53019 Pierogi (Polish Dumplings)
+53015 Krispy Kreme Donut
 53028 Shawarma
-53032 Tonkatsu pork
-53034 Japanese Katsudon
-53039 Piri-piri chicken and slaw
-53046 Portuguese custard tarts
-53048 Mee goreng mamak
-53051 Nasi lemak
-53053 Beef Rendang
 53065 Sushi
-53078 Beetroot Soup (Borscht)
+53067 Stuffed Bell Peppers with Quinoa and Black Beans
 53085 15-minute chicken & halloumi burgers
-53091 Falafel Pita Sandwich with Tahini Sauce
-53094 Baba Ghanoush
 53096 Corned Beef Hash
 53097 Yorkshire Puddings
 53099 Aussie Burgers
 53104 Lamingtons
+53109 Mini chilli beef pies
+53110 Sticky Chicken
 53111 Anzac biscuits
 53116 Cinnamon buns
 53134 Empanadas
@@ -122,31 +125,24 @@
 53153 Churros
 53172 Patatas bravas
 53173 Quick gazpacho
+53178 Fried calamari
 53191 Pad Thai
-53193 Drunken noodles (pad kee mao)
-53194 Tom yum soup with prawns
-53198 Thai fried rice with prawns & peas
-53207 Tom kha gai
-53238 Beef pho
-53242 Barbecue pork buns
 53266 Falafel
 53269 Hummus
+53303 Raspberry mousse
 53322 Flan
+53331 Oatmeal pancakes
 53347 No-Churn Rum Raisin Ice Cream
-53354 Jamaican Curry Goat
-53357 Jamaican Rice and Peas
 53365 Chinese Orange Chicken
 53366 Beef and Broccoli Stir-Fry
 53367 Chicken Fried Rice
-53368 Singapore Noodles with Shrimp
-53373 Air Fryer Egg Rolls
 53376 Sweet and Sour Chicken
+53380 Apple cake
 53383 Ramen Noodles with Boiled Egg
-53435 Stuffed Grape Leaves
-53546 Black Bean soup
 53547 Cuban Sandwich
+53549 Chicken Salad With Mushrooms and Bacon
+53550 Strawberry tart
 53555 Classic Potato Salad
 53557 Extra crispy chicken wings
 53569 Creamy mango smoothie
-53573 Papaya salad
 53575 Apple Pie
