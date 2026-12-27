@@ -191,7 +191,9 @@ export function schedule(meals, days) {
   // Holes left by excluded meals are filled in place, so other days don't move.
   for (let k = 0; k < out.length; k++) if (!out[k]) out[k] = next();
   for (let d; (d = next());) out.push(d);
-  return out.filter(Boolean);
+  // No spare meals left: fill the hole with the last day rather than shifting them all.
+  for (let k = 0; k < out.length; k++) while (k < out.length && !out[k]) { const last = out.pop(); if (k < out.length) out[k] = last; }
+  return out;
 }
 
 // ---------- main ----------
