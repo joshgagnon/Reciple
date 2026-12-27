@@ -14,7 +14,9 @@ The game is all in `index.html`, with no build step. Serve the folder (`npx serv
 
 ## Get real meals and photos
 
-**On GitHub, no computer needed:** open the Actions tab, choose **Fetch meals**, then **Run workflow**. It commits the meals and photos and rebuilds the site. To drop bad photos, open `/review.html` on the site, tick them, and paste the ids into the "Meal ids to drop" box on the next run. That page is public and shows every answer.
+**On GitHub, no computer needed:** open the Actions tab, choose **Fetch meals**, then **Run workflow**. It commits the meals and photos and rebuilds the site. To drop bad photos, look through the [review pages](review) here, or open `/review.html` on the site to tick them and get a ready-made list. Paste the ids into the "Meal ids to drop" box on the next run. Both are public and show every answer.
+
+Review pages keep the same order between runs (`review/order.json`), and so do the daily puzzles (`puzzles.json`).
 
 **On your computer:** needs Node 18 or later, no packages.
 

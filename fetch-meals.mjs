@@ -8,6 +8,7 @@
 //   puzzles.json   what the game loads
 //   images/        one photo per meal (the names don't give the answer away)
 //   review.html    contact sheet: tick bad photos, paste the ids into exclude.txt, run again
+//   review/        the same as Markdown pages, which GitHub can show
 //   .cache/        raw API answers, so later runs are quick (delete it to refresh)
 //
 // Days already in puzzles.json keep their place, so running this again never
@@ -199,19 +200,52 @@ export function schedule(meals, days) {
 // ---------- main ----------
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const review = meals => `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<meta name="robots" content="noindex"><title>Reciple photo review</title><style>body{font:14px system-ui;margin:16px}main{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
-label{display:block}img{width:100%;aspect-ratio:1;object-fit:cover}textarea{width:100%;height:90px}:has(>:checked){opacity:.35}</style>
-<h1>Tick the photos to drop</h1><p>Copy these ids into the Fetch meals Action on GitHub, or into exclude.txt before running fetch-meals.mjs again. This page shows every answer.</p><textarea readonly></textarea><main>
-${meals.map(m => `<label><img loading="lazy" src="${esc(m.img)}" alt=""><input type="checkbox" value="${esc(m.id)}"> <b>${esc(m.n)}</b><br>${esc(m.i.join(', '))}</label>`).join('\n')}
-</main><script>onchange=()=>document.querySelector('textarea').value=[...document.querySelectorAll(':checked')].map(e=>e.value).join(' ')</script>`;
+const HEAD = 'Every answer is on these pages. Meals keep their place between runs: dropped ones stay, crossed out, and new ones go at the end.';
+
+const reviewHtml = (meals, skip) => `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex">
+<title>Reciple photo review</title><style>body{font:14px system-ui;margin:16px}main{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+label{display:block}img{width:100%;aspect-ratio:1;object-fit:cover}input{width:22px;height:22px;vertical-align:middle}textarea{width:100%;height:70px}
+aside{position:sticky;top:0;background:#fff;padding:8px 0}:has(>:checked){opacity:.35}.gone b{text-decoration:line-through}</style>
+<h1>Tick the photos to drop</h1><p>Copy the ids into the Fetch meals Action on GitHub, or into exclude.txt before running fetch-meals.mjs again. Ticks are remembered in this browser. ${HEAD}</p>
+<aside><textarea readonly aria-label="Ids to drop"></textarea></aside><main>
+${meals.map((m, k) => `<label${skip.has(m.id) ? ' class="gone"' : ''}><img loading="lazy" src="${esc(m.img)}" alt=""><input type="checkbox" value="${esc(m.id)}"${skip.has(m.id) ? ' checked disabled' : ''}> ${k + 1}. <b>${esc(m.n)}</b><br>${esc(m.i.join(', '))}</label>`).join('\n')}
+</main><script>{const K='reciple.review',all=[...document.querySelectorAll('input:not(:disabled)')];let kept=[];try{kept=JSON.parse(localStorage.getItem(K))||[]}catch{}
+for(const e of all)e.checked=kept.includes(e.value);
+const show=()=>{const v=all.filter(e=>e.checked).map(e=>e.value);document.querySelector('textarea').value=v.join(' ');try{localStorage.setItem(K,JSON.stringify(v))}catch{}};onchange=show;show()}</script>`;
+
+// Pages GitHub can show: review/README.md links to review/1.md, 2.md ...
+const PER = 100;
+export async function writeReview(meals, skip) {
+  await mkdir('review', { recursive: true });
+  const by = new Map(meals.map(m => [m.id, m]));
+  const order = JSON.parse(await readFile('review/order.json', 'utf8').catch(() => '[]'));
+  const known = new Set(order);
+  order.push(...[...by.keys()].filter(id => !known.has(id)).sort((a, b) => a - b));
+  await writeFile('review/order.json', JSON.stringify(order));
+
+  // A meal that has left TheMealDB keeps its number too.
+  const row = (id, k) => {
+    const m = by.get(id);
+    if (!m) return `<tr><td></td><td>${k + 1}. No longer available<br><code>${esc(id)}</code></td></tr>`;
+    const name = `${k + 1}. <b>${esc(m.n)}</b>`;
+    return `<tr><td><img src="../${esc(m.img)}" width="160" alt=""></td><td>${skip.has(id) ? `<del>${name}</del> dropped` : name}<br><code>${esc(id)}</code><br>${esc(m.i.join(', '))}</td></tr>`;
+  };
+  const pages = Math.ceil(order.length / PER);
+  const range = p => `${p * PER + 1} to ${Math.min(order.length, (p + 1) * PER)}`;
+  for (let p = 0; p < pages; p++) {
+    const nav = [p ? `[Previous](${p}.md)` : '', '[All pages](README.md)', p < pages - 1 ? `[Next](${p + 2}.md)` : ''].filter(Boolean).join(' · ');
+    await writeFile(`review/${p + 1}.md`, `# Meals ${range(p)}\n\n${nav}\n\n<table>\n${order.slice(p * PER, (p + 1) * PER).map((id, k) => row(id, p * PER + k)).join('\n')}\n</table>\n\n${nav}\n`);
+  }
+  await writeFile('review/README.md', `# Photo review\n\n${HEAD}\n\nTo drop a meal, copy the number under its name into "Meal ids to drop" when you run the Fetch meals Action, or add it to [exclude.txt](../exclude.txt). To bring one back, delete it from that file and run the Action again.\n\n${Array.from({ length: pages }, (_, p) => `- [Meals ${range(p)}](${p + 1}.md)`).join('\n')}\n`);
+  await writeFile('review.html', reviewHtml(order.filter(id => by.has(id)).map(id => by.get(id)), skip));
+}
 
 async function main() {
   await mkdir('.cache', { recursive: true });
   await mkdir('images', { recursive: true });
   const skip = new Set((await readFile('exclude.txt', 'utf8').catch(() => '')).split(/\s+/).filter(Boolean));
 
-  let meals = (await fetchMeals()).map(tidy).filter(m => m.thumb && m.i.length >= 3 && !skip.has(m.id));
+  let meals = (await fetchMeals()).map(tidy).filter(m => m.thumb && m.i.length >= 3);
 
   let done = 0, failed = 0;
   for (const m of meals) {
@@ -226,7 +260,8 @@ async function main() {
     }
     m.img = file;
   }
-  meals = meals.filter(m => m.img);
+  const all = meals.filter(m => m.img); // dropped ones included, for the review pages
+  meals = all.filter(m => !skip.has(m.id));
 
   // Commonest ingredient first, so "Name the dish" starts vague and gets specific.
   const freq = {};
@@ -240,10 +275,10 @@ async function main() {
   const out = { source: 'TheMealDB', days, meals: Object.fromEntries(meals.map(m =>
     [m.id, { n: m.n, a: m.a, c: m.c, img: m.img, i: m.i, full: m.full, url: `https://www.themealdb.com/meal/${m.id}` }])) };
   await writeFile('puzzles.json', JSON.stringify(out));
-  await writeFile('review.html', review(meals));
+  await writeReview(all, skip);
 
   console.log(`\nDone: ${meals.length} meals, ${days.length} days of puzzles${failed ? `, ${failed} photos failed (run again to retry)` : ''}.`);
-  console.log('Open review.html to weed out bad photos.');
+  console.log('Open review.html, or the review folder on GitHub, to weed out bad photos.');
   const rare = Object.keys(freq).filter(x => freq[x] === 1).sort();
   console.log(`${rare.length} ingredients appear only once. Worth a look for missed variants:\n  ${rare.slice(0, 60).join(', ')}`);
 }

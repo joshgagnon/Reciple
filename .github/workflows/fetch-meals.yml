@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       exclude:
-        description: Meal ids to drop, copied from review.html (optional)
+        description: Meal ids to drop, copied from the review pages (optional)
         required: false
         type: string
       rebuild:
@@ -39,14 +39,14 @@ jobs:
         run: |
           set -o pipefail
           node fetch-meals.mjs $FLAGS 2>&1 | tee fetch.log
-          { echo '```'; tail -n 40 fetch.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; tail -n 40 fetch.log; echo '```'; echo "[Review the photos]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/main/review)"; } >> "$GITHUB_STEP_SUMMARY"
           rm fetch.log
 
       - name: Commit the results
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add puzzles.json images review.html exclude.txt
+          git add puzzles.json images review review.html exclude.txt
           if git diff --cached --quiet; then echo 'Nothing changed.'; exit 0; fi
           git commit -m 'Update meals from TheMealDB'
           git pull --rebase
